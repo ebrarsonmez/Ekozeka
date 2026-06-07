@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EkoZeka - İktisat Milyoneri</title>
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        body {
+            background-color: black; color: white; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0; padding: 0; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden;
+        }
+        .container {
+            width: 100%; max-width: 900px; height: 100%; max-height: 700px;
+            background-color: #000080;
+            position: relative; border-radius: 15px; box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .active { display: flex; }
+        
+        h1 { color: gold; font-size: 36px; text-align: center; }
+        input { font-size: 20px; padding: 10px; width: 300px; text-align: center; margin-bottom: 15px; border-radius: 8px; font-weight: bold; }
+        
+        .btn { font-size: 20px; padding: 10px 30px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; margin-bottom: 10px; color: black;}
+        .btn-basla { background-color: gold; padding: 15px 40px; font-size: 24px;}
+        .btn-liderlik { background-color: orange; }
+        .btn-kayit { background-color: lightskyblue; }
+        .btn-admin { background-color: purple; color: white; margin-top: 20px; display: none; }
+        .btn-cikis { background-color: red; color: white; position: absolute; top: 20px; right: 20px; font-size: 14px; padding: 8px 15px; }
+
+        .link-buton { background-color: transparent; color: lightskyblue; font-size: 16px; border: none; cursor: pointer; text-decoration: underline; margin-top: 15px; }
+        
+        .top-bar { width: 90%; display: flex; justify-content: space-between; font-size: 24px; font-weight: bold; margin-top: 20px; }
+        #lblSkor { color: gold; } #lblSure { color: red; }
+        #lblSoru { background-color: #000040; width: 90%; padding: 20px; font-size: 20px; text-align: center; border-radius: 10px; margin-top: 20px; min-height: 80px; display: flex; align-items: center; justify-content: center;}
+        
+        .secenekler { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 90%; margin-top: 30px; }
+        .btn-secenek { font-size: 18px; padding: 20px; background-color: #e0e0e0; color: black; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        
+        .jokerler { display: flex; justify-content: space-between; width: 90%; margin-top: 40px; }
+        .btn-joker { font-size: 16px; padding: 15px; background-color: lightskyblue; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; width: 23%; color: black;}
+        .btn-ipucu { background-color: orange; }
+        .pasif { background-color: gray !important; cursor: not-allowed; color: #ccc; }
+        
+        #listeSkor { background-color: lightskyblue; color: black; width: 80%; height: 300px; overflow-y: auto; font-size: 20px; font-weight: bold; padding: 15px; border-radius: 10px; margin-bottom: 20px;}
+        .btn-yesil { background-color: limegreen; }
+    </style>
+</head>
+<body>
+
+    <div id="pnlGirisYap" class="container active">
+        <h1>EKOZEKA - GİRİŞ YAP</h1>
+        <input type="email" id="txtGirisEmail" placeholder="E-posta adresiniz...">
+        <input type="password" id="txtGirisSifre" placeholder="Şifreniz...">
+        <button class="btn btn-yesil" onclick="GirisYap()">GİRİŞ YAP</button>
+        <button class="link-buton" onclick="EkranDegistir('pnlKayitOl')">Hesabın yok mu? Kayıt Ol</button>
+        <p id="lblGirisHata" style="color: red; font-weight: bold; text-align: center; max-width: 300px; margin-top: 10px;"></p>
+    </div>
+
+    <div id="pnlKayitOl" class="container">
+        <h1>EKOZEKA - KAYIT OL</h1>
+        <input type="text" id="txtKayitIsim" placeholder="Kullanıcı Adı (Sıralamada Görünür)">
+        <input type="email" id="txtKayitEmail" placeholder="E-posta adresiniz...">
+        <input type="password" id="txtKayitSifre" placeholder="Şifreniz... (En az 6 hane)">
+        <button class="btn btn-kayit" onclick="KayitOl()">KAYIT OL</button>
+        <button class="link-buton" style="color: lightgray;" onclick="EkranDegistir('pnlGirisYap')">Zaten hesabın var mı? Giriş Yap</button>
+        <p id="lblKayitHata" style="color: red; font-weight: bold; text-align: center; max-width: 300px; margin-top: 10px;"></p>
+    </div>
+
+    <div id="pnlGiris" class="container">
+        <button class="btn btn-cikis" onclick="CikisYap()">Çıkış Yap</button>
+        <h1 id="lblHosgeldin">EKOZEKA'YA HOŞ GELDİNİZ!</h1>
+        <button class="btn btn-basla" onclick="OyunaBasla()">OYUNA BAŞLA</button>
+        <button class="btn btn-liderlik" onclick="EkranDegistir('pnlSkorboard'); SkorlariListele();">LİDERLİK TABLOSU</button>
+        <button id="btnAdmin" class="btn btn-admin" onclick="EkranDegistir('pnlAdmin')">⚙️ ADMİN PANELİ ⚙️</button>
+    </div>
+
+    <div id="pnlAdmin" class="container">
+        <h1>⚙️ ADMİN PANELİ ⚙️</h1>
+        <button class="btn" style="background-color: red; color: white; padding: 20px;" onclick="SkorlariSifirla()">🔥 TÜM SKORLARI SIFIRLA 🔥</button>
+        <p style="text-align: center; max-width: 500px; color: lightgray;">Kullanıcıları silmek için Firebase Konsolu -> Authentication sekmesini kullanmalısınız.</p>
+        <button class="btn btn-yesil" onclick="EkranDegistir('pnlGiris')" style="margin-top: 30px;">ANA MENÜYE DÖN</button>
+    </div>
+
+    <div id="pnlOyun" class="container">
+        <div class="top-bar">
+            <div id="lblSkor">Skor: 0</div>
+            <div id="lblSure">Süre: 45</div>
+        </div>
+        <div id="lblSoru">Soru Yükleniyor...</div>
+        
+        <div class="secenekler">
+            <button id="btnA" class="btn-secenek" onclick="CevapKontrol(this)">A</button>
+            <button id="btnB" class="btn-secenek" onclick="CevapKontrol(this)">B</button>
+            <button id="btnC" class="btn-secenek" onclick="CevapKontrol(this)">C</button>
+            <button id="btnD" class="btn-secenek" onclick="CevapKontrol(this)">D</button>
+        </div>
+
+        <div class="jokerler">
+            <button class="btn-joker btn-ipucu" onclick="IpucuGoster()">İpucu Göster</button>
+            <button id="btnJoker5050" class="btn-joker" onclick="Joker5050()">Yarı Yarıya</button>
+            <button id="btnJokerBilen" class="btn-joker" onclick="JokerBilen()">Bilen Birine Sor</button>
+            <button id="btnJokerCift" class="btn-joker" onclick="JokerCift()">Çift Cevap</button>
+        </div>
+    </div>
+
+    <div id="pnlSkorboard" class="container">
+        <h1>--- LİDERLİK TABLOSU ---</h1>
+        <div id="listeSkor">Yükleniyor...</div>
+        <button class="btn btn-yesil" onclick="EkranDegistir('pnlGiris')">ANA MENÜYE DÖN</button>
+    </div>
+
+    <script>
+        // --- 1. FIREBASE BAĞLANTISI ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyB_dJuvbSm4gf94zzJqFukjTJUv0kgUZfc",
+            authDomain: "ekozekaweb.firebaseapp.com",
+            projectId: "ekozekaweb",
+            storageBucket: "ekozekaweb.firebasestorage.app",
+            messagingSenderId: "98567282975",
+            appId: "1:98567282975:web:f9d9b5870528d745f7d02a",
+            measurementId: "G-ZQTY5RLLRP"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        let oyuncuIsmi = ""; 
+        let secilenSorular = []; let kacinciSoru = 0; let skor = 0;
+        let kalanSure = 45; let zamanlayici; let ciftCevapAktif = false; let ilkCevapVerildi = false;
+
+        const sesDogru = new Audio('dogru.wav');
+        const sesYanlis = new Audio('yanlis.wav');
+
+        function EkranDegistir(ekranId) {
+            document.querySelectorAll('.container').forEach(el => el.classList.remove('active'));
+            document.getElementById(ekranId).classList.add('active');
+        }
+
+        // --- 2. GİRİŞ, KAYIT VE ADMİN İŞLEMLERİ ---
+        function KayitOl() {
+            let isim = document.getElementById('txtKayitIsim').value.trim();
+            let email = document.getElementById('txtKayitEmail').value;
+            let sifre = document.getElementById('txtKayitSifre').value;
+
+            if (isim === "") {
+                document.getElementById('lblKayitHata').innerText = "Kayıt olmak için lütfen 'Kullanıcı Adı' belirleyin!";
+                return;
+            }
+
+            auth.createUserWithEmailAndPassword(email, sifre)
+                .then((userCredential) => {
+                    return userCredential.user.updateProfile({ displayName: isim });
+                })
+                .then(() => {
+                    // Kayıt olur olmaz ismi global değişkene yazıyoruz!
+                    oyuncuIsmi = isim;
+                    document.getElementById('lblHosgeldin').innerText = "HOŞ GELDİN, " + oyuncuIsmi.toUpperCase() + "!";
+                    
+                    alert("Kayıt başarılı! Hoş geldin " + isim);
+                    document.getElementById('lblKayitHata').innerText = "";
+                })
+                .catch((error) => {
+                    document.getElementById('lblKayitHata').innerText = error.message;
+                });
+        }
+
+        function GirisYap() {
+            let email = document.getElementById('txtGirisEmail').value;
+            let sifre = document.getElementById('txtGirisSifre').value;
+            auth.signInWithEmailAndPassword(email, sifre)
+                .then(() => { document.getElementById('lblGirisHata').innerText = ""; })
+                .catch(() => { document.getElementById('lblGirisHata').innerText = "Giriş başarısız. E-posta veya şifrenizi kontrol edin."; });
+        }
+
+        function CikisYap() { auth.signOut().then(() => { EkranDegistir('pnlGirisYap'); }); }
+
+        // Kullanıcı giriş yaptığında tetiklenir
+        auth.onAuthStateChanged((user) => {
+            if (user) { 
+                // Eğer displayName null ise (kayıt anındaki boşluk), KayitOl'daki oyuncuIsmi'ni korur.
+                oyuncuIsmi = user.displayName || oyuncuIsmi || "Oyuncu";
+                document.getElementById('lblHosgeldin').innerText = "HOŞ GELDİN, " + oyuncuIsmi.toUpperCase() + "!";
+                
+                // Admin kontrolü
+                if (user.email === "admin@ekozeka.com") {
+                    document.getElementById('btnAdmin').style.display = "block";
+                } else {
+                    document.getElementById('btnAdmin').style.display = "none";
+                }
+
+                EkranDegistir('pnlGiris'); 
+            } else { 
+                EkranDegistir('pnlGirisYap'); 
+            }
+        });
+
+        function SkorlariSifirla() {
+            if(confirm("DİKKAT! Tüm liderlik tablosu kalıcı olarak silinecek. Emin misiniz?")) {
+                db.collection("liderlik").get().then((querySnapshot) => {
+                    let batch = db.batch();
+                    querySnapshot.forEach((doc) => {
+                        batch.delete(doc.ref);
+                    });
+                    return batch.commit();
+                }).then(() => {
+                    alert("Liderlik tablosu başarıyla temizlendi!");
+                }).catch((error) => {
+                    alert("Silme işlemi sırasında hata: " + error);
+                });
+            }
+        }
+
+        // --- 3. OYUN MEKANİĞİ VE SORU HAVUZU ---
+        const tumSorular = [
+            // SÖZEL SORULAR
+            { kategori: "sozel", metin: "Vazgeçilmek zorunda kalınan en iyi ikinci alternatifin değerine ne ad verilir?", a: "Batık Maliyet", b: "Fırsat Maliyeti", c: "Sabit Maliyet", d: "Marjinal Maliyet", dogru: "Fırsat Maliyeti", ipucu: "Karar alırken kaçırılan fırsattır." },
+            { kategori: "sozel", metin: "Bir ekonomide genel fiyat düzeyinin sürekli artmasına ne ad verilir?", a: "Deflasyon", b: "Devalüasyon", c: "Enflasyon", d: "Revalüasyon", dogru: "Enflasyon", ipucu: "Paranın alım gücünün düşmesi durumudur." },
+            { kategori: "sozel", metin: "Geri kazanılması hiçbir şekilde mümkün olmayan maliyetlere ne ad verilir?", a: "Örtük Maliyet", b: "Değişken Maliyet", c: "Batık Maliyet", d: "Ortalama Maliyet", dogru: "Batık Maliyet", ipucu: "Batan para yan gider kuralıdır." },
+            { kategori: "sozel", metin: "Tüketicinin geliri arttığında, talebi azalan mallara ne ad verilir?", a: "Normal Mal", b: "Giffen Malı", c: "Veblen Malı", d: "Düşük (Fakir) Mal", dogru: "Düşük (Fakir) Mal", ipucu: "Zenginleşince margarin yerine tereyağı almak gibi." },
+            { kategori: "sozel", metin: "Hem yüksek enflasyonun hem de ekonomik durgunluğun aynı anda yaşandığı kriz durumuna ne denir?", a: "Slumpflasyon", b: "Deflasyon", c: "Stagflasyon", d: "Hiperenflasyon", dogru: "Stagflasyon", ipucu: "Stagnation + Inflation birleşimidir." },
+            { kategori: "sozel", metin: "Merkez Bankası'nın piyasaya para arzını artırması hangi politikanın aracıdır?", a: "Maliye Politikası", b: "Daraltıcı Para Politikası", c: "Genişletici Para Politikası", d: "Gelirler Politikası", dogru: "Genişletici Para Politikası", ipucu: "Merkez Bankası parayla ilgilenir ve hacmi genişletir." },
+            { kategori: "sozel", metin: "'Her arz kendi talebini yaratır' kuralının adı nedir?", a: "Okun Yasası", b: "Laffer Eğrisi", c: "Say Yasası", d: "Phillips Eğrisi", dogru: "Say Yasası", ipucu: "Jean-Baptiste Say tarafından ortaya atılmıştır." },
+            { kategori: "sozel", metin: "Kötü paranın iyi parayı piyasadan kovduğunu savunan yasa hangisidir?", a: "Say Yasası", b: "Gresham Yasası", c: "Okun Yasası", d: "Engel Yasası", dogru: "Gresham Yasası", ipucu: "İnsanlar altın parayı saklar, bakır parayı harcar." },
+            { kategori: "sozel", metin: "İşsizlik oranı ile enflasyon oranı arasındaki ters yönlü ilişkiyi gösteren eğri hangisidir?", a: "Phillips Eğrisi", b: "Laffer Eğrisi", c: "Lorenz Eğrisi", d: "Kuznets Eğrisi", dogru: "Phillips Eğrisi", ipucu: "A.W. Phillips tarafından geliştirilmiştir." },
+            { kategori: "sozel", metin: "Vergi oranları ile vergi gelirleri arasındaki ilişkiyi açıklayan eğri hangisidir?", a: "Lorenz Eğrisi", b: "Phillips Eğrisi", c: "Laffer Eğrisi", d: "Farksızlık Eğrisi", dogru: "Laffer Eğrisi", ipucu: "Vergi çok artarsa kayıt dışılık artar ve gelir düşer." },
+            { kategori: "sozel", metin: "Tam rekabet piyasasında faaliyet gösteren bir firmanın talep eğrisi nasıldır?", a: "Sonsuz Esnek (Yatay)", b: "Sıfır Esnek (Dikey)", c: "Pozitif Eğimli", d: "Hiperbol", dogru: "Sonsuz Esnek (Yatay)", ipucu: "Firma fiyat belirleyemez, piyasa fiyatını kabullenir." },
+            { kategori: "sozel", metin: "Üretimi 1 birim artırmak için katlanılan ek maliyete ne ad verilir?", a: "Sabit Maliyet", b: "Toplam Maliyet", c: "Ortalama Maliyet", d: "Marjinal Maliyet", dogru: "Marjinal Maliyet", ipucu: "İktisatta ek (ilave) olan her şey 'marjinal' kelimesiyle ifade edilir." },
+            { kategori: "sozel", metin: "Gelir dağılımındaki eşitsizliği ölçmek için kullanılan katsayı hangisidir?", a: "Gini Katsayısı", b: "Mevduat Katsayısı", c: "Çoğaltan", d: "Hızlandıran", dogru: "Gini Katsayısı", ipucu: "0 ile 1 arasında değer alır. 0 tam eşitliği, 1 tam eşitsizliği gösterir." },
+            { kategori: "sozel", metin: "Devletin vergi gelirlerinden çok harcama yapması durumunda ne oluşur?", a: "Dış Ticaret Açığı", b: "Cari Açık", c: "Bütçe Açığı", d: "Enflasyon Açığı", dogru: "Bütçe Açığı", ipucu: "Maliye politikasının bir sonucudur, gelir gideri karşılamaz." },
+            { kategori: "sozel", metin: "İnsan ihtiyaçlarını karşılamaya yarayan somut araçlara ne denir?", a: "Hizmet", b: "Mal", c: "Fayda", d: "Değer", dogru: "Mal", ipucu: "Gözle görülüp elle tutulabilen ekonomik varlıklardır." },
+            { kategori: "sozel", metin: "Bir malın fiyatı arttığında arz edilen miktarının da artması hangi yasadır?", a: "Talep Yasası", b: "Arz Yasası", c: "Azalan Verimler Yasası", d: "Say Yasası", dogru: "Arz Yasası", ipucu: "Üreticiler fiyat yükseldikçe daha çok satmak isterler." },
+            { kategori: "sozel", metin: "İş arayan ancak piyasadaki ücret düzeyinde iş bulamayanların oluşturduğu işsizlik türü hangisidir?", a: "Gizli İşsizlik", b: "Açık İşsizlik", c: "Yapısal İşsizlik", d: "Mevsimsel İşsizlik", dogru: "Açık İşsizlik", ipucu: "İstatistiklerde doğrudan görünen, iş arayan kitleyi ifade eder." },
+            { kategori: "sozel", metin: "Bir ülkenin para biriminin, yabancı para birimleri karşısındaki değerinin devlet tarafından düşürülmesine ne denir?", a: "Revalüasyon", b: "Deflasyon", c: "Devalüasyon", d: "Enflasyon", dogru: "Devalüasyon", ipucu: "İhracatı ucuzlatmak, ithalatı pahalılaştırmak için yapılır." },
+            { kategori: "sozel", metin: "Milli geliri oluşturan unsurlardan hangisi 'G' harfi ile sembolize edilir?", a: "Tüketim", b: "Yatırım", c: "Net İhracat", d: "Kamu Harcamaları", dogru: "Kamu Harcamaları", ipucu: "İngilizce 'Government' (Hükümet) kelimesinin baş harfidir." },
+            { kategori: "sozel", metin: "Üretim faktörlerinden 'Sermaye'nin gelirden aldığı paya ne ad verilir?", a: "Ücret", b: "Rant", c: "Faiz", d: "Kâr", dogru: "Faiz", ipucu: "Paranın veya makinenin kullanım bedelidir." },
+            { kategori: "sozel", metin: "Bir ekonomide iş gücüne dahil olmayan grup hangisidir?", a: "Yarı zamanlı çalışan öğrenciler", b: "Aktif iş arayan yeni mezunlar", c: "Ücretsiz aile işçisi olarak çalışanlar", d: "Tam zamanlı ev kadınları ve emekliler", dogru: "Tam zamanlı ev kadınları ve emekliler", ipucu: "İş gücünde sayılmak için çalışmak veya aktif iş aramak şarttır." },
+            { kategori: "sozel", metin: "Kimsenin refahını azaltmadan, en az bir kişinin refahını artırmanın mümkün olmadığı optimum denge durumuna ne ad verilir?", a: "Nash Dengesi", b: "Pareto Optimumu", c: "Walras Dengesi", d: "Hicks Denge Modeli", dogru: "Pareto Optimumu", ipucu: "Kaynakların en verimli şekilde dağıtıldığını ifade eden refah iktisadı kavramıdır." },
+            { kategori: "sozel", metin: "İnsanların meslek değiştirmek, okuldan yeni mezun olmak veya daha iyi bir iş bulmak amacıyla kısa süreliğine işsiz kaldığı duruma ne ad verilir?", a: "Konjonktürel İşsizlik", b: "Yapısal İşsizlik", c: "Mevsimsel İşsizlik", d: "Friksiyonel (Geçici) İşsizlik", dogru: "Friksiyonel (Geçici) İşsizlik", ipucu: "Sürtünmeli işsizlik olarak da bilinir, iş arama sürecindeki doğal gecikmelerden kaynaklanır." },
+            { kategori: "sozel", metin: "Merkez Bankası'nın piyasadaki para miktarını kontrol etmek amacıyla hazine bonosu ve devlet tahvili alıp satması işlemine ne denir?", a: "Reeskont Politikası", b: "Zorunlu Karşılıklar", c: "Açık Piyasa İşlemleri (APİ)", d: "Disponibilite", dogru: "Açık Piyasa İşlemleri (APİ)", ipucu: "Merkez Bankasının 'açık piyasaya' doğrudan müdahale ettiği araçtır." },
+            { kategori: "sozel", metin: "Tüketicinin bir malı satın almaya razı olduğu maksimum fiyat ile fiilen ödediği fiyat arasındaki olumlu farka ne denir?", a: "Üretici Rantı", b: "Tüketici Rantı", c: "Marjinal Fayda", d: "Fırsat Maliyeti", dogru: "Tüketici Rantı", ipucu: "Pazarlıkta cebinizde kalan fazla paranın verdiği mutluluk hissidir." },
+            { kategori: "sozel", metin: "Fiyatı arttığında talebi de artan, genellikle gösteriş amaçlı tüketilen lüks mallara ne ad verilir?", a: "Giffen Malı", b: "Veblen Malı", c: "Tamamlayıcı Mal", d: "Kamusal Mal", dogru: "Veblen Malı", ipucu: "Snob (züppe) etkisiyle de ilişkilendirilen lüks tüketim mallarıdır." },
+            { kategori: "sozel", metin: "Faiz oranlarının o kadar düşük bir seviyeye inmesidir ki, herkesin faizlerin yükseleceğini beklediği için parasını tahvil yerine nakit olarak tutmayı tercih ettiği duruma ne denir?", a: "Likidite Tuzağı", b: "Zorunlu Karşılık Tuzağı", c: "Enflasyon Sarmalı", d: "Deflasyonist Açık", dogru: "Likidite Tuzağı", ipucu: "Keynesyen iktisatta para politikasının işlevsiz kaldığı noktadır." },
+            { kategori: "sozel", metin: "Bir kişinin tüketiminden diğerlerinin mahrum bırakılamadığı ve birinin tüketiminin diğerinin tüketim miktarını azaltmadığı mallara ne denir?", a: "Özel Mallar", b: "Erdemli Mallar", c: "Kulüp Malları", d: "Tam Kamusal Mallar", dogru: "Tam Kamusal Mallar", ipucu: "Milli savunma ve sokak lambaları en iyi örnekleridir." },
+            { kategori: "sozel", metin: "Bir fabrikanın üretim yaparken çevreyi kirleterek bölge halkına zarar vermesi, ekonomide hangi kavramla açıklanır?", a: "Asimetrik Bilgi", b: "Negatif Dışsallık", c: "Ahlaki Tehlike", d: "Ters Seçim", dogru: "Negatif Dışsallık", ipucu: "Üretim veya tüketim sürecinin dışında kalan üçüncü kişilere yansıyan maliyettir." },
+            { kategori: "sozel", metin: "Devletin borçlanma ihtiyacının artması sonucu faiz oranlarının yükselmesi ve bunun özel sektör yatırımlarını azaltmasına ne ad verilir?", a: "Dışlama Etkisi (Crowding-Out)", b: "Hızlandıran Etkisi", c: "Pigou Etkisi", d: "J Eğrisi Etkisi", dogru: "Dışlama Etkisi (Crowding-Out)", ipucu: "Kamu sektörünün özel sektörü piyasanın dışına itmesidir." },
+            { kategori: "sozel", metin: "Kendi başına bir mal olarak değeri (altın gibi) olmayan, ancak devletin kanuni gücüyle ödeme aracı olarak kabul edilen paraya ne denir?", a: "Mal Para", b: "Temsili Para", c: "Kaydi Para", d: "İtibari Para (Fiat Money)", dogru: "İtibari Para (Fiat Money)", ipucu: "Cebimizdeki kağıt paralar devletin 'itibarına' dayanır." },
+            { kategori: "sozel", metin: "Tüketiciye aynı tatmin düzeyini sağlayan farklı mal bileşimlerinin geometrik yerine ne ad verilir?", a: "Bütçe Doğrusu", b: "Eş Ürün Eğrisi", c: "Farksızlık (Kayıtsızlık) Eğrisi", d: "Genişleme Yolu", dogru: "Farksızlık (Kayıtsızlık) Eğrisi", ipucu: "Tüketici bu eğri üzerindeki noktalarda hangi sepeti seçeceği konusunda kararsızdır." },
+            { kategori: "sozel", metin: "Bireylerin geliri sıfır dahi olsa, hayatta kalabilmek için yapmak zorunda oldukları harcamalara ne ad verilir?", a: "Uyarılmış Tüketim", b: "Marjinal Tüketim", c: "Otonom Tüketim", d: "Zorunlu Yatırım", dogru: "Otonom Tüketim", ipucu: "Gelirden bağımsız (otonom) olarak yapılan asgari tüketimdir." },
+            { kategori: "sozel", metin: "Bankaların, ellerindeki senetleri nakde çevirmek için Merkez Bankası'na tekrar kırdırmaları işlemine uygulanan faiz oranına ne denir?", a: "Mevduat Faizi", b: "Reeskont Oranı", c: "Gecelik Faiz", d: "Libor", dogru: "Reeskont Oranı", ipucu: "Kelime anlamı 'yeniden iskonto etmek' (yeniden kırmak) demektir." },
+            { kategori: "sozel", metin: "Ekonomik daralma dönemlerinde herkesin daha fazla tasarruf yapmaya çalışmasının, toplam talebi düşürerek milli geliri ve nihayetinde toplam tasarrufları azaltmasına ne denir?", a: "Değer Paradoksu", b: "Leontief Paradoksu", c: "Tasarruf Paradoksu", d: "Gibson Paradoksu", dogru: "Tasarruf Paradoksu", ipucu: "Keynes tarafından ortaya atılan, bireysel olarak iyi olanın makro düzeyde kötü sonuç vermesi durumudur." },
+            { kategori: "sozel", metin: "Ekonomik büyüme oranı ile işsizlik oranı arasındaki ters yönlü ampirik ilişkiyi inceleyen yasa hangisidir?", a: "Okun Yasası", b: "Phillips Yasası", c: "Say Yasası", d: "Engel Yasası", dogru: "Okun Yasası", ipucu: "Büyüme potansiyelin üzerine çıkarsa işsizlik düşer diyen Arthur Okun'un bulgusudur." },
+            { kategori: "sozel", metin: "M1 para arzı tanımının içerisinde aşağıdakilerden hangisi yer almaz?", a: "Dolaşımdaki Nakit", b: "Vadesiz Mevduatlar", c: "Vadeli Mevduatlar", d: "Madeni Paralar", dogru: "Vadeli Mevduatlar", ipucu: "M1 en dar (en likit) para tanımıdır, vadesi beklenen paralar M2'ye girer." },
+            { kategori: "sozel", metin: "Üretim ölçeği büyüdükçe, firmanın birim (ortalama) maliyetlerinin düşmesi durumuna ne ad verilir?", a: "Ölçek Ekonomileri", b: "Negatif Getiri", c: "Kapsam Ekonomileri", d: "Dışsal Ekonomiler", dogru: "Ölçek Ekonomileri", ipucu: "Toptan alım yapıp sürümden kazanma mantığının maliyet boyutudur." },
+            { kategori: "sozel", metin: "Çok sayıda firmanın, birbirinin yerine kolayca ikame edilebilen ancak birbirinden farklılaştırılmış ürünler sattığı piyasa türü hangisidir?", a: "Tam Rekabet", b: "Monopol", c: "Oligopol", d: "Monopolcü Rekabet", dogru: "Monopolcü Rekabet", ipucu: "Şampuan, diş macunu veya lokanta sektörü gibi marka farklılığının olduğu piyasadır." },
+            { kategori: "sozel", metin: "Maliyet Enflasyonuna (Arz Şoku) aşağıdakilerden hangisi neden olabilir?", a: "Para arzının aşırı artması", b: "Petrol fiyatlarının küresel çapta aniden yükselmesi", c: "Tüketici kredilerinin ucuzlaması", d: "Kamu harcamalarının rekor kırması", dogru: "Petrol fiyatlarının küresel çapta aniden yükselmesi", ipucu: "Üreticinin girdi maliyetlerini doğrudan artıran dışsal bir şoktur." },
+            { kategori: "sozel", metin: "Ailelerin geliri arttıkça, bütçelerinden gıda harcamalarına ayırdıkları payın azaldığını öne süren kural hangisidir?", a: "Gresham Yasası", b: "Laffer Kuralı", c: "Engel Yasası", d: "Say Yasası", dogru: "Engel Yasası", ipucu: "Ernst Engel tarafından bulunmuştur, zenginleştikçe gıdanın bütçedeki oransal yükü azalır." },
+            { kategori: "sozel", metin: "Fiyat değişikliklerine karşı talebin hiçbir tepki vermediği ve talep edilen miktarın hep aynı kaldığı duruma ne ad verilir?", a: "Tam Esnek Talep", b: "Birim Esnek Talep", c: "Tam İnelastik (Sıfır Esnek) Talep", d: "Çapraz Esnek Talep", dogru: "Tam İnelastik (Sıfır Esnek) Talep", ipucu: "Fiyat ne olursa olsun talep edilen miktar değişmez (örneğin insülin ilacı)." },
+            { kategori: "sozel", metin: "Piyasada tek bir alıcının, karşısında ise çok sayıda satıcının bulunduğu piyasa türü hangisidir?", a: "Monopol", b: "Oligopol", c: "Monopson", d: "Düopol", dogru: "Monopson", ipucu: "Sadece devletin şeker pancarı alması veya bir ilçedeki tek fabrikanın işçi alması gibi durumlardır." },
+            { kategori: "sozel", metin: "Bir ülkenin belirli bir malı, diğer ülkelere göre daha düşük fırsat maliyetiyle üretebilme avantajına ne denir?", a: "Mutlak Üstünlük", b: "Karşılaştırmalı Üstünlük", c: "Ölçek Ekonomisi", d: "Gümrük Birliği", dogru: "Karşılaştırmalı Üstünlük", ipucu: "David Ricardo tarafından ortaya atılan, dış ticaretin temelini oluşturan teoridir." },
+            { kategori: "sozel", metin: "Fiili Gayrisafi Yurt İçi Hasıla'nın (GSYH), potansiyel GSYH'den daha büyük olduğu duruma ne ad verilir?", a: "Deflasyonist Açık", b: "Bütçe Açığı", c: "Cari Açık", d: "Enflasyonist Açık", dogru: "Enflasyonist Açık", ipucu: "Ekonominin kapasitesinin üzerinde, aşırı ısınarak çalıştığı durumdur." },
+            { kategori: "sozel", metin: "Merkez bankalarının kısa vadeli faiz oranlarını belirlerken, enflasyon hedefinden sapmaları ve hasıla açığını dikkate almasını öneren kural hangisidir?", a: "Taylor Kuralı", b: "Altın Kural", c: "Solow Modeli", d: "Mundell-Fleming Modeli", dogru: "Taylor Kuralı", ipucu: "John Taylor tarafından geliştirilen ünlü para politikası denklemidir." },
+            { kategori: "sozel", metin: "Alıcı ve satıcıların piyasadaki bir mal veya hizmet hakkında farklı seviyelerde bilgiye sahip olması durumuna ne ad verilir?", a: "Negatif Dışsallık", b: "Asimetrik Bilgi", c: "Ahlaki Tehlike", d: "Ters Seçim", dogru: "Asimetrik Bilgi", ipucu: "İkinci el araba piyasasında satıcının arabanın kusurlarını bilip alıcının bilmemesidir." },
+            { kategori: "sozel", metin: "Bir işletmenin üretimini sıfıra indirse dahi ödemek zorunda olduğu, üretim miktarından bağımsız maliyetlere ne denir?", a: "Marjinal Maliyet", b: "Değişken Maliyet", c: "Ortalama Maliyet", d: "Sabit Maliyet", dogru: "Sabit Maliyet", ipucu: "Fabrikanın kirası veya banka kredisi taksitleri buna örnektir." },
+            { kategori: "sozel", metin: "Döviz kurunun tamamen piyasadaki döviz arzı ve döviz talebi koşullarına göre serbestçe belirlendiği kur sistemine ne ad verilir?", a: "Sabit Kur Sistemi", b: "Karma Kur Sistemi", c: "Esnek (Dalgalı) Kur Sistemi", d: "Sürünerek Bağlanan Kur", dogru: "Esnek (Dalgalı) Kur Sistemi", ipucu: "Merkez bankasının kura müdahale etmediği, piyasanın yön verdiği sistemdir." },
+            { kategori: "sozel", metin: "Ekonominin doğal işsizlik oranında bulunduğu ve enflasyonu hızlandıran herhangi bir etkinin olmadığı işsizlik seviyesine ne ad verilir?", a: "NAIRU", b: "Eksik İstihdam", c: "Gizli İşsizlik", d: "Yapısal İşsizlik", dogru: "NAIRU", ipucu: "Enflasyonu Hızlandırmayan İşsizlik Oranı'nın İngilizce kısaltmasıdır." },
+            { kategori: "sozel", metin: "IS-LM modelinde, mal piyasasında dengeyi sağlayan faiz oranı ve milli gelir kombinasyonlarını gösteren eğri hangisidir?", a: "LM Eğrisi", b: "IS Eğrisi", c: "Toplam Talep Eğrisi", d: "Toplam Arz Eğrisi", dogru: "IS Eğrisi", ipucu: "Yatırım (Investment) ve Tasarruf (Saving) eşitliğini temsil eder." },
+            { kategori: "sozel", metin: "Merkez Bankası'nın gelecekteki belirli bir dönem için hedeflenen enflasyon oranını kamuoyuna duyurduğu ve para politikasını buna göre şekillendirdiği rejime ne denir?", a: "Döviz Kuru Hedeflemesi", b: "Para Arzi Hedeflemesi", c: "Enflasyon Hedeflemesi", d: "Nominal Çıpa", dogru: "Enflasyon Hedeflemesi", ipucu: "TCMB'nin 2006 yılından beri tam olarak uyguladığı para politikası rejimidir." },
+            { kategori: "sozel", metin: "Bireylerin harcamalarını sadece bugünkü gelirlerine göre değil, yaşam boyu elde etmeyi bekledikleri ortalama gelire göre ayarladıklarını savunan hipotez hangisidir?", a: "Mutlak Gelir Hipotezi", b: "Nispi Gelir Hipotezi", c: "Yaşam Boyu Gelir Hipotezi", d: "Sürekli Gelir Hipotezi", dogru: "Sürekli Gelir Hipotezi", ipucu: "Milton Friedman tarafından ortaya atılan tüketim teorisidir." },
+            { kategori: "sozel", metin: "Az sayıda büyük firmanın piyasaya hakim olduğu ve firmaların birbirlerinin fiyat ile üretim kararlarından doğrudan etkilendiği piyasa yapısı hangisidir?", a: "Monopol", b: "Tam Rekabet", c: "Oligopol", d: "Monopolcü Rekabet", dogru: "Oligopol", ipucu: "Otomobil veya cep telefonu operatörleri sektörü bu piyasaya örnektir." },
+            { kategori: "sozel", metin: "Devletin vergi oranlarını düşürmesine rağmen, vergi tabanının genişlemesi ve ekonomik canlanma ile toplam vergi gelirlerinin artabileceğini savunan iktisat yaklaşımı hangisidir?", a: "Keynesyen İktisat", b: "Arz Yönlü İktisat", c: "Monetarist (Parasalcı) İktisat", d: "Klasik İktisat", dogru: "Arz Yönlü İktisat", ipucu: "Laffer Eğrisi'nin de temelini oluşturan ekonomik görüştür." },
+            { kategori: "sozel", metin: "Devletin veya Merkez Bankası'nın para basma tekelini kullanarak, paranın üretim maliyeti ile üzerinde yazan nominal değer arasındaki farktan elde ettiği gelire ne ad verilir?", a: "Reeskont", b: "Senyoraj Geliri", c: "Otonom Gelir", d: "Transfer Ödemesi", dogru: "Senyoraj Geliri", ipucu: "Kökeni ortaçağdaki 'senyör'lerin para basma yetkisine dayanır." },
+            { kategori: "sozel", metin: "Tüketicinin faydasını maksimize ettiği noktada, satın aldığı tüm malların marjinal faydalarının kendi fiyatlarına oranının birbirine eşitlenmesi kuralına ne ad verilir?", a: "Gossen'in Birinci Yasası", b: "Eş Marjinal Fayda İlkesi", c: "Walras Kanunu", d: "Say Yasası", dogru: "Eş Marjinal Fayda İlkesi", ipucu: "Gossen'in İkinci Yasası olarak da bilinir, harcanan her son liranın eşit fayda getirmesidir." },
+            { kategori: "sozel", metin: "Bir girdinin kullanım miktarı artırıldıkça, diğer girdiler sabitken, elde edilen ek (marjinal) ürün miktarının bir noktadan sonra azalmaya başlamasına ne denir?", a: "Azalan Marjinal Fayda", b: "Ölçeğe Göre Azalan Getiri", c: "Azalan Verimler Yasası", d: "Genişleme Yolu", dogru: "Azalan Verimler Yasası", ipucu: "Bir tarlaya sürekli daha fazla işçi eklendiğinde, son gelen işçinin üretime katkısının düşmesidir." },
+            { kategori: "sozel", metin: "Teknolojik gelişme, sermaye birikimi ve nüfus artışının uzun dönemli ekonomik büyümeyi nasıl etkilediğini açıklayan dışsal (neoklasik) büyüme modeli hangisidir?", a: "İçsel Büyüme Modeli", b: "Harrod-Domar Modeli", c: "Solow Büyüme Modeli", d: "Kuznets Modeli", dogru: "Solow Büyüme Modeli", ipucu: "Robert Solow tarafından geliştirilen ve teknolojik gelişmeyi dışsal bir faktör kabul eden modeldir." },
+            { kategori: "sozel", metin: "Ekonomiye devlet müdahalesini savunan, kriz dönemlerinde para politikasından ziyade maliye politikasının daha etkili olduğunu öne süren iktisadi düşünce okulu hangisidir?", a: "Klasik İktisat", b: "Fizyokrasi", c: "Monetarizm", d: "Keynesyen İktisat", dogru: "Keynesyen İktisat", ipucu: "1929 Büyük Buhranı sonrasında John Maynard Keynes'in fikirleri etrafında şekillenmiştir." },
+            { kategori: "sozel", metin: "Bir ekonomideki fiyatlar genel düzeyinin sürekli olarak düşmesi durumuna ne ad verilir?", a: "Dezenflasyon", b: "Stagflasyon", c: "Deflasyon", d: "Depresyon", dogru: "Deflasyon", ipucu: "Enflasyonun tam tersidir, eksi enflasyon olarak da bilinir." },
+
+            // SAYISAL SORULAR
+            { kategori: "sayisal", metin: "Bir malın fiyatı 200 TL'den 250 TL'ye çıkmıştır. Enflasyon oranı yüzde kaçtır?", a: "%15", b: "%20", c: "%25", d: "%50", dogru: "%25", ipucu: "Formül: ((Yeni Fiyat-Eski Fiyat) / Eski Fiyat) * 100" },
+            { kategori: "sayisal", metin: "Tüketim arttıkça elde edilen ek tatminin sürekli azalmasını açıklayan yasa nedir?", a: "Azalan Marjinal Fayda", b: "Gresham Yasası", c: "Azalan Verimler", d: "Say Yasası", dogru: "Azalan Marjinal Fayda", ipucu: "İçilen 5. bardak suyun, ilk bardak kadar tat vermemesidir." },
+            { kategori: "sayisal", metin: "Bankaya %15 basit faizle yatırılan 10.000 TL, 1 yılın sonunda kaç TL faiz getirir?", a: "1.500 TL", b: "1.000 TL", c: "11.500 TL", d: "2.000 TL", dogru: "1.500 TL", ipucu: "Formül: 10000 * (15/100)" },
+            { kategori: "sayisal", metin: "Tüketim 100, Yatırım 50, Kamu Harcaması 30, İhracat 20 ve İthalat 10 ise GSYH kaçtır?", a: "190", b: "200", c: "210", d: "180", dogru: "190", ipucu: "Formül: C (Tüketim) + I (Yatırım) + G (Kamu Harcaması) + (X (İhracat) - M (İthalat))" },
+            { kategori: "sayisal", metin: "Ayşe Hanım, kafesinde kahve fiyatını 40 TL'den 50 TL'ye çıkardığında, günlük sattığı kahve 100 fincandan 80 fincana düştü. Talebin fiyat esnekliği mutlak değerce kaçtır?", a: "0.5", b: "0.8", c: "1.0", d: "1.2", dogru: "0.8", ipucu: "Formül: (Miktardaki % Değişim) / (Fiyattaki % Değişim)" },
+            { kategori: "sayisal", metin: "Ali Bey 50.000 TL'sini yıllık %40 faizle bankaya yatırmıştır. Enflasyon %68 ise Fisher denklemine göre reel faiz oranı (yaklaşık) yüzde kaçtır?", a: "-%20", b: "-%28", c: "%15", d: "-%16.6", dogru: "-%16.6", ipucu: "Formül: Reel Faiz = [(1 + Nominal Faiz) / (1 + Enflasyon)] - 1" },
+            { kategori: "sayisal", metin: "Devlet, durgunluktaki bir kasabaya 100 milyon TL'lik yeni bir proje başlattı. Marjinal tüketim eğilimi (MPC) 0.8 ise, bu harcama milli geliri toplamda ne kadar artırır?", a: "100 Milyon TL", b: "200 Milyon TL", c: "500 Milyon TL", d: "800 Milyon TL", dogru: "500 Milyon TL", ipucu: "Çoğaltan Formülü: 1 / (1 - MPC)" },
+            { kategori: "sayisal", metin: "Mehmet Bey 10.000 TL prim almıştır. Bu paranın 8.000 TL'sini harcamış, kalanını saklamıştır. Mehmet Bey'in Marjinal Tüketim Eğilimi (MPC) kaçtır?", a: "0.2", b: "0.5", c: "0.8", d: "1.0", dogru: "0.8", ipucu: "Formül: Tüketimdeki Değişim / Gelirdeki Değişim" },
+            { kategori: "sayisal", metin: "Zorunlu karşılık oranı %20'dir. Veli Bey bankaya 1.000 TL yatırdığında, sistemde yaratılacak maksimum kaydi para toplam kaç TL olur?", a: "2.000 TL", b: "4.000 TL", c: "5.000 TL", d: "10.000 TL", dogru: "5.000 TL", ipucu: "Para Çoğaltanı Formülü: 1 / Zorunlu Karşılık Oranı" },
+            { kategori: "sayisal", metin: "Ahmet Usta sandalye üretirken sabit maliyeti 1.000 TL'dir. 10 adet sandalye ürettiğinde toplam maliyeti 3.000 TL olmaktadır. Bir sandalyenin ortalama değişken maliyeti (AVC) kaç TL'dir?", a: "100 TL", b: "200 TL", c: "300 TL", d: "400 TL", dogru: "200 TL", ipucu: "Toplam Maliyet = Sabit + Değişken" },
+            { kategori: "sayisal", metin: "Market sepetindeki ürünlerin fiyatı geçen yıl 100 endeks değerindeydi. Bu yıl endeks 145 çıkmıştır. Buna göre TÜFE bazlı enflasyon oranı kaçtır?", a: "%45", b: "%145", c: "%100", d: "%55", dogru: "%45", ipucu: "Formül: ((Yeni Endeks - Eski Endeks) / Eski Endeks) * 100" },
+            { kategori: "sayisal", metin: "Bir ilçede çalışma çağındaki nüfus 50.000 kişidir (10.000'i öğrenci/emekli). Kalanlardan 32.000 kişi çalışmakta, 8.000 kişi iş aramaktadır. İşsizlik oranı kaçtır?", a: "%16", b: "%20", c: "%25", d: "%30", dogru: "%20", ipucu: "İşgücü = Çalışanlar + İş Arayanlar. İşsizlik Oranı = (İşsizler / İşgücü) * 100" },
+            { kategori: "sayisal", metin: "Çayın fiyatı %20 arttığında, kahveye olan talep %10 artmıştır. Bu iki mal arasındaki çapraz talep esnekliği kaçtır?", a: "0.5", b: "-0.5", c: "2.0", d: "-2.0", dogru: "0.5", ipucu: "Çapraz Esneklik: X malının miktarındaki % değişim / Y malının fiyatındaki % değişim." },
+            { kategori: "sayisal", metin: "Büyümeistan'da Nominal GSYH 600 Milyar TL, Reel GSYH ise 400 Milyar TL'dir. GSYH Deflatörü kaçtır?", a: "120", b: "133", c: "150", d: "180", dogru: "150", ipucu: "Deflatör Formülü: (Nominal GSYH / Reel GSYH) * 100" }
+        ];
+
+        function OyunaBasla() {
+            kacinciSoru = 0; skor = 0;
+            document.getElementById('lblSkor').innerText = "Skor: 0";
+            
+            ciftCevapAktif = false;
+            ['btnJoker5050', 'btnJokerBilen', 'btnJokerCift'].forEach(id => {
+                document.getElementById(id).classList.remove('pasif');
+                document.getElementById(id).disabled = false;
+            });
+
+            // 6 Sözel, 4 Sayısal Soru Seçimi
+            let sozelHavuzu = tumSorular.filter(s => s.kategori === "sozel").sort(() => Math.random() - 0.5);
+            let sayisalHavuzu = tumSorular.filter(s => s.kategori === "sayisal").sort(() => Math.random() - 0.5);
+            
+            let secilenler = [...sozelHavuzu.slice(0, 6), ...sayisalHavuzu.slice(0, 4)];
+            secilenler.sort(() => Math.random() - 0.5);
+            secilenSorular = secilenler;
+
+            EkranDegistir('pnlOyun');
+            SoruGetir();
+        }
+
+        function SoruGetir() {
+            if (kacinciSoru >= secilenSorular.length || kacinciSoru >= 10) { OyunuBitir(); return; }
+
+            let s = secilenSorular[kacinciSoru];
+            document.getElementById('lblSoru').innerText = `Soru ${kacinciSoru + 1}/10: ${s.metin}`;
+            let butonlar = [document.getElementById('btnA'), document.getElementById('btnB'), document.getElementById('btnC'), document.getElementById('btnD')];
+            let siklar = [s.a, s.b, s.c, s.d];
+            
+            for(let i=0; i<4; i++) {
+                butonlar[i].innerText = siklar[i]; butonlar[i].style.backgroundColor = '#e0e0e0';
+                butonlar[i].style.visibility = 'visible'; butonlar[i].disabled = false;
+            }
+
+            kalanSure = 45; document.getElementById('lblSure').innerText = `Süre: ${kalanSure}`;
+            ciftCevapAktif = false; ilkCevapVerildi = false;
+            clearInterval(zamanlayici); zamanlayici = setInterval(ZamanGuncelle, 1000);
+        }
+
+        function ZamanGuncelle() {
+            kalanSure--; document.getElementById('lblSure').innerText = `Süre: ${kalanSure}`;
+            if (kalanSure <= 0) {
+                clearInterval(zamanlayici); skor -= 50; document.getElementById('lblSkor').innerText = `Skor: ${skor}`;
+                alert("Süren bitti! 50 Puan kaybettin.\nDiğer soruya geçiliyor.");
+                kacinciSoru++; SoruGetir();
+            }
+        }
+
+        function CevapKontrol(buton) {
+            clearInterval(zamanlayici); let s = secilenSorular[kacinciSoru];
+            document.querySelectorAll('.btn-secenek').forEach(b => b.disabled = true);
+
+            if (buton.innerText === s.dogru) {
+                buton.style.backgroundColor = 'limegreen'; sesDogru.play().catch(e=>e);
+                skor += 100; document.getElementById('lblSkor').innerText = `Skor: ${skor}`;
+                setTimeout(() => { kacinciSoru++; SoruGetir(); }, 1500);
+            } else {
+                buton.style.backgroundColor = 'red'; sesYanlis.play().catch(e=>e);
+                if (ciftCevapAktif && !ilkCevapVerildi) {
+                    ilkCevapVerildi = true; alert("Yanlış! Ama çift cevap hakkın var, bir şıkkı daha seç!");
+                    buton.style.visibility = 'hidden';
+                    document.querySelectorAll('.btn-secenek').forEach(b => b.disabled = false);
+                    zamanlayici = setInterval(ZamanGuncelle, 1000);
+                } else {
+                    skor -= 50; document.getElementById('lblSkor').innerText = `Skor: ${skor}`;
+                    document.querySelectorAll('.btn-secenek').forEach(b => {
+                        if(b.innerText === s.dogru) b.style.backgroundColor = 'limegreen';
+                    });
+                    setTimeout(() => {
+                        alert(`Yanlış cevap! 50 Puan kaybettin.\nDoğrusu: ${s.dogru}`);
+                        kacinciSoru++; SoruGetir();
+                    }, 500);
+                }
+            }
+        }
+
+        function IpucuGoster() { alert(secilenSorular[kacinciSoru].ipucu); }
+        function Joker5050() {
+            let btn = document.getElementById('btnJoker5050'); if(btn.disabled) return;
+            btn.disabled = true; btn.classList.add('pasif');
+            let s = secilenSorular[kacinciSoru]; let gizlenen = 0;
+            document.querySelectorAll('.btn-secenek').forEach(b => {
+                if(b.innerText !== s.dogru && gizlenen < 2) { b.style.visibility = 'hidden'; gizlenen++; }
+            });
+        }
+        function JokerBilen() {
+            let btn = document.getElementById('btnJokerBilen'); if(btn.disabled) return;
+            btn.disabled = true; btn.classList.add('pasif');
+            alert("Sınıftan güvendiğiniz bir kişiyi seçin ve fikrini sorun!");
+        }
+        function JokerCift() {
+            let btn = document.getElementById('btnJokerCift'); if(btn.disabled) return;
+            btn.disabled = true; btn.classList.add('pasif'); ciftCevapAktif = true; alert("Çift cevap hakkı aktif!");
+        }
+
+        function OyunuBitir() {
+            clearInterval(zamanlayici);
+            
+            if (auth.currentUser) {
+                db.collection("liderlik").add({
+                    isim: oyuncuIsmi,
+                    puan: skor,
+                    email: auth.currentUser.email,
+                    tarih: firebase.firestore.FieldValue.serverTimestamp()
+                }).then(() => {
+                    alert(`Tebrikler ${oyuncuIsmi}!\nFinal Skorun (${skor} Puan) Buluta Kaydedildi!`);
+                    SkorlariListele();
+                    EkranDegistir('pnlSkorboard');
+                }).catch((error) => {
+                    console.error("Skor kaydedilirken hata oluştu:", error);
+                });
+            }
+        }
+
+        function SkorlariListele() {
+            document.getElementById('listeSkor').innerHTML = "Yükleniyor...";
+            
+            db.collection("liderlik")
+              .orderBy("puan", "desc")
+              .limit(10)
+              .get()
+              .then((querySnapshot) => {
+                  let html = "";
+                  let sira = 1;
+                  querySnapshot.forEach((doc) => {
+                      let veri = doc.data();
+                      html += `${sira}. ${veri.isim} => ${veri.puan} Puan <br><br>`;
+                      sira++;
+                  });
+                  if(html === "") html = "Henüz kimse oynamadı. İlk rekortmen sen ol!";
+                  document.getElementById('listeSkor').innerHTML = html;
+              })
+              .catch((error) => {
+                  console.error("Skorlar yüklenirken hata oluştu:", error);
+                  document.getElementById('listeSkor').innerHTML = "Skorlar yüklenirken hata oluştu.<br><br><span style='font-size: 14px; color: red;'>" + error.message + "</span>";
+              });
+        }
+    </script>
+</body>
+</html>
